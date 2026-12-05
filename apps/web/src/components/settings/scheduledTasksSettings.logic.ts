@@ -36,6 +36,8 @@ import {
   buildExplicitProviderOptionSelectionsFromDescriptors,
   createModelSelection,
   getProviderOptionDescriptors,
+  findAcpOptionCatalogModel,
+  resolveSelectableModel,
 } from "@t3tools/shared/model";
 import {
   resolveProjectSettings,
@@ -473,6 +475,39 @@ export function scheduledTaskDefaultModel(
   );
   const fallback = models.find(({ model }) => model.isDefault) ?? models[0];
   return fallback ? { instanceId: fallback.instanceId, model: fallback.model.slug } : null;
+}
+
+/** Resolve the descriptors for the editor while preserving the task's actual saved model. */
+export function scheduledTaskTraitsModel(
+  entry: Pick<ProviderInstanceEntry, "driverKind" | "models"> | undefined,
+  selection: ModelSelection | null,
+): string {
+  const model = selection?.model ?? "";
+  if (
+    entry?.driverKind !== "acpRegistry" ||
+    !selection?.options?.length ||
+    resolveSelectableModel(entry.driverKind, model, entry.models) !== null
+  )
+    return model;
+
+  const candidate = findAcpOptionCatalogModel(entry.models, selection.options);
+  // Editing with incomplete descriptors would discard saved options belonging to the other catalogue.
+  const descriptors = candidate?.capabilities?.optionDescriptors;
+  if (
+    !candidate ||
+    !descriptors ||
+    !selection.options.every(({ id, value }) =>
+      descriptors.some(
+        (d) =>
+          d.id === id &&
+          (d.type === "boolean"
+            ? typeof value === "boolean"
+            : d.options.some((choice) => choice.id === value)),
+      ),
+    )
+  )
+    return model;
+  return candidate.slug;
 }
 
 export interface ModelOptionReset {

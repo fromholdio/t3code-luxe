@@ -2,6 +2,7 @@ import {
   EnvironmentId,
   ProjectId,
   ProviderInstanceId,
+  ProviderDriverKind,
   ScheduledTaskId,
   ThreadId,
   type ModelCapabilities,
@@ -20,6 +21,7 @@ import {
   reconcileModelOptions,
   scheduledTaskDraftIsBound,
   scheduledTaskSaveSelection,
+  scheduledTaskTraitsModel,
   scheduleFromDraft,
   taskToDraft,
 } from "./scheduledTasksSettings.logic";
@@ -325,5 +327,78 @@ describe("scheduled task model options", () => {
     expect(scheduledTaskDraftIsBound(draft)).toBe(false);
     const picked = { instanceId: ProviderInstanceId.make("claude"), model: "claude-opus" };
     expect(scheduledTaskSaveSelection(draft, picked)).toEqual(picked);
+  });
+});
+
+describe("scheduled task ACP catalogue selection", () => {
+  const entry = {
+    driverKind: ProviderDriverKind.make("acpRegistry"),
+    models: [
+      {
+        slug: "free",
+        name: "Free",
+        isCustom: false,
+        capabilities: {
+          optionDescriptors: [
+            {
+              id: "provider",
+              label: "Provider",
+              type: "select",
+              currentValue: "free",
+              options: [
+                { id: "free", label: "Free" },
+                { id: "pass", label: "Pass" },
+              ],
+            },
+            {
+              id: "effort",
+              label: "Effort",
+              type: "select",
+              role: "reasoning",
+              options: [
+                { id: "high", label: "High" },
+                { id: "low", label: "Low" },
+              ],
+            },
+          ],
+        },
+      },
+    ],
+  } as const;
+  const selection = {
+    instanceId: ProviderInstanceId.make("agent"),
+    model: "paid-model",
+    options: [
+      { id: "provider", value: "pass" },
+      { id: "effort", value: "high" },
+    ],
+  };
+
+  it("uses the switched catalogue's controls and saves the original model", () => {
+    expect(scheduledTaskTraitsModel(entry, selection)).toBe("free");
+    expect(
+      scheduledTaskSaveSelection(
+        { threadId: "", threadMode: "new_thread", baseModelSelection: null },
+        selection,
+      ),
+    ).toEqual(selection);
+  });
+
+  it("keeps unavailable settings read-only without a matching switch or complete descriptors", () => {
+    expect(
+      scheduledTaskTraitsModel(entry, { ...selection, options: [{ id: "effort", value: "low" }] }),
+    ).toBe(selection.model);
+    expect(
+      scheduledTaskTraitsModel(entry, {
+        ...selection,
+        options: [...selection.options, { id: "extra", value: true }],
+      }),
+    ).toBe(selection.model);
+    expect(
+      scheduledTaskTraitsModel(
+        { ...entry, driverKind: ProviderDriverKind.make("codex") },
+        selection,
+      ),
+    ).toBe(selection.model);
   });
 });

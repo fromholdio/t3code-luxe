@@ -68,7 +68,11 @@ import {
   resolveProjectProviderInstanceEnabled,
   SECRET_REQUEST_UNSAVED_NOTE,
 } from "@t3tools/contracts";
-import { getProviderOptionCurrentValue, withLegacyUltracodeEffort } from "@t3tools/shared/model";
+import {
+  findAcpOptionCatalogModel,
+  getProviderOptionCurrentValue,
+  withLegacyUltracodeEffort,
+} from "@t3tools/shared/model";
 import { backgroundWorkHoldsCompletion } from "@t3tools/shared/orchestrationV2PendingBackgroundWork";
 import { runRanAfter } from "@t3tools/shared/orchestrationV2ThreadError";
 import { resolveProjectSettings } from "@t3tools/shared/projectSettings";
@@ -482,19 +486,7 @@ export const modelCatalogSwitchedByOptions = (
   ) {
     return undefined;
   }
-  return provider.models.find((candidate) =>
-    options.some((selection) => {
-      const descriptor = candidate.capabilities?.optionDescriptors?.find(
-        (entry) => entry.id === selection.id,
-      );
-      return (
-        descriptor?.type === "select" &&
-        descriptor.role === undefined &&
-        descriptor.currentValue !== selection.value &&
-        descriptor.options.some((choice) => choice.id === selection.value)
-      );
-    }),
-  );
+  return findAcpOptionCatalogModel(provider.models, options);
 };
 
 /** A provider that lists no models accepts any slug. */

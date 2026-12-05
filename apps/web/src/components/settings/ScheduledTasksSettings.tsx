@@ -113,6 +113,7 @@ import {
   scheduledTaskDefaultModel,
   scheduledTaskDraftIsBound,
   scheduledTaskSaveSelection,
+  scheduledTaskTraitsModel,
   weekdayShortLabel,
   taskToDraft,
   unbindDraftFromThread,
@@ -1601,6 +1602,7 @@ function ScheduledTaskEditorForm({
     activeSelection?.instanceId ?? firstInstance?.instanceId ?? ("" as ProviderInstanceId);
   const activeModel = activeSelection?.model ?? "";
   const activeEntry = instanceEntries.find((entry) => entry.instanceId === activeInstanceId);
+  const traitsModel = scheduledTaskTraitsModel(activeEntry, activeSelection);
   const modelCaps = (instanceId: ProviderInstanceId, model: string) => {
     const entry = instanceEntries.find((candidate) => candidate.instanceId === instanceId);
     return entry
@@ -1995,7 +1997,7 @@ function ScheduledTaskEditorForm({
                     return;
                   const { options, resets } = reconcileModelOptions({
                     options: activeSelection?.options,
-                    previousCaps: modelCaps(activeInstanceId, activeModel),
+                    previousCaps: modelCaps(activeInstanceId, traitsModel),
                     nextCaps: modelCaps(instanceId, model),
                   });
                   setDraft((current) => ({
@@ -2009,7 +2011,7 @@ function ScheduledTaskEditorForm({
                 <TraitsPicker
                   provider={activeEntry.driverKind}
                   models={activeEntry.models}
-                  model={activeModel}
+                  model={traitsModel}
                   modelOptions={activeSelection.options ?? []}
                   allowPromptInjectedEffort={false}
                   includePlanAgent={selectsPlanAgent(activeSelection.options)}
