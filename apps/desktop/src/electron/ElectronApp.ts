@@ -1,4 +1,4 @@
-// @effect-diagnostics-next-line nodeBuiltinImport:off - The environment is built before Electron is ready, where reads must not yield.
+// oxlint-disable-next-line effecttsgo/node-builtin-import -- The environment is built before Electron is ready, where reads must not yield.
 import * as NodeFS from "node:fs";
 
 import * as HostProcess from "@t3tools/shared/HostProcess";
