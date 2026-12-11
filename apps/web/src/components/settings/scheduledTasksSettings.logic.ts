@@ -169,6 +169,7 @@ export interface DraftState {
   /** The stored selection, saved unchanged for thread-bound tasks. */
   readonly baseModelSelection: ModelSelection | null;
   readonly modelOptionsNotice: string | null;
+  readonly gateScript: string;
   readonly signatureEnabled: boolean;
   readonly signatureHeader: string;
   readonly signatureEncoding: "hex" | "base64";
@@ -375,6 +376,7 @@ export function taskToDraft(task: ScheduledTask): DraftState {
     interactionMode: task.interactionMode,
     baseModelSelection: task.modelSelection,
     modelOptionsNotice: null,
+    gateScript: task.gateScript ?? "",
     ...(schedule.type === "webhook" && schedule.signature !== null
       ? {
           signatureEnabled: true,
