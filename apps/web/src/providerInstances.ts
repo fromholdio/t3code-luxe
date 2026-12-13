@@ -33,7 +33,6 @@ export interface ProviderInstanceEntry {
   readonly accentColor?: string | undefined;
   readonly acpRegistryAgentId?: string | undefined;
   readonly acpRegistryIconUrl?: string | undefined;
-  readonly isLocalGrok?: boolean | undefined;
   readonly continuationGroupKey?: string | undefined;
   readonly enabled: boolean;
   readonly installed: boolean;
@@ -159,6 +158,14 @@ export function applyProviderInstanceSettings(
   });
 }
 
+export const LOCAL_GROK_ICON_URL = "t3-icon:grok";
+
+export function localAcpIconUrl(commandPath: unknown): string | undefined {
+  return typeof commandPath === "string" && commandPath.trim().split(/[\\/]/).pop() === "grok"
+    ? LOCAL_GROK_ICON_URL
+    : undefined;
+}
+
 function applyProviderInstanceBranding(
   entry: ProviderInstanceEntry,
   settings: Pick<ServerSettings, "providerInstances">,
@@ -175,10 +182,7 @@ function applyProviderInstanceBranding(
     return {
       ...entry,
       acpRegistryAgentId: undefined,
-      acpRegistryIconUrl: undefined,
-      isLocalGrok:
-        typeof config.commandPath === "string" &&
-        config.commandPath.trim().split(/[\\/]/).pop() === "grok",
+      acpRegistryIconUrl: localAcpIconUrl(config.commandPath),
     };
   }
   const agentId = config?.agentId;
