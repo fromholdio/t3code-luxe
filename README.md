@@ -10,6 +10,7 @@
 > - **Scheduled task effort options:** scheduled tasks can set reasoning effort and service tier.
 > - **Delegate check-ins:** when you ask for periodic check-ins, a scheduled task can supervise running delegates instead of being blocked from polling them.
 > - **Open HTML in the system browser:** right-clicking an HTML file chip in chat can open it in your default browser.
+> - **Local Grok icon** in the web and desktop model picker for ACP agents that run `grok`.
 
 <p align="center">
   <a href="https://t3.codes">

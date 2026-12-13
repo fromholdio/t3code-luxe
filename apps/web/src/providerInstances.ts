@@ -33,6 +33,7 @@ export interface ProviderInstanceEntry {
   readonly accentColor?: string | undefined;
   readonly acpRegistryAgentId?: string | undefined;
   readonly acpRegistryIconUrl?: string | undefined;
+  readonly isLocalGrok?: boolean | undefined;
   readonly continuationGroupKey?: string | undefined;
   readonly enabled: boolean;
   readonly installed: boolean;
@@ -171,7 +172,14 @@ function applyProviderInstanceBranding(
       ? (explicitInstance.config as Readonly<Record<string, unknown>>)
       : null;
   if (config?.source === "local") {
-    return { ...entry, acpRegistryAgentId: undefined, acpRegistryIconUrl: undefined };
+    return {
+      ...entry,
+      acpRegistryAgentId: undefined,
+      acpRegistryIconUrl: undefined,
+      isLocalGrok:
+        typeof config.commandPath === "string" &&
+        config.commandPath.trim().split(/[\\/]/).pop() === "grok",
+    };
   }
   const agentId = config?.agentId;
   const iconUrl = config?.registryIconUrl;
