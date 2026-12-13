@@ -1,4 +1,4 @@
-// @effect-diagnostics-next-line nodeBuiltinImport:off - The environment is built before Electron is ready, where reads must not yield.
+// oxlint-disable-next-line effecttsgo/node-builtin-import -- The environment is built before Electron is ready, where reads must not yield.
 import * as NodeFS from "node:fs";
 
 import * as HostProcess from "@t3tools/shared/HostProcess";
@@ -70,7 +70,9 @@ export class ElectronApp extends Context.Service<
     readonly systemLocale: Effect.Effect<string>;
     readonly preferredSystemLanguages: Effect.Effect<ReadonlyArray<string>>;
     readonly whenReady: Effect.Effect<void, ElectronAppWhenReadyError>;
-    readonly requestSingleInstanceLock: Effect.Effect<boolean>;
+    readonly requestSingleInstanceLock: (
+      additionalData: Record<string, unknown>,
+    ) => Effect.Effect<boolean>;
     readonly quit: Effect.Effect<void>;
     readonly exit: (code: number) => Effect.Effect<void>;
     readonly relaunch: (options: Electron.RelaunchOptions) => Effect.Effect<void>;
@@ -187,7 +189,11 @@ export const make = ElectronApp.of({
       catch: (cause) => new ElectronAppWhenReadyError({ isPackaged, cause }),
     });
   }),
-  requestSingleInstanceLock: Effect.sync(() => Electron.app.requestSingleInstanceLock()),
+  requestSingleInstanceLock: Effect.fn("ElectronApp.requestSingleInstanceLock")(
+    function (additionalData) {
+      return Effect.sync(() => Electron.app.requestSingleInstanceLock(additionalData));
+    },
+  ),
   quit: Effect.sync(() => {
     Electron.app.quit();
   }),
