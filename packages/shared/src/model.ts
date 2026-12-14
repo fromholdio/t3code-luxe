@@ -584,32 +584,39 @@ export function normalizeQueuedCodexEffort(
   return createModelSelection(selection.instanceId, selection.model, options);
 }
 
+export function normalizeCodexServiceTier(
+  selections: ReadonlyArray<ProviderOptionSelection>,
+  capabilities: ModelCapabilities,
+): ReadonlyArray<ProviderOptionSelection> {
+  const saved = getProviderOptionStringSelectionValue(selections, "serviceTier");
+  const tier = capabilities.optionDescriptors?.find(({ id }) => id === "serviceTier");
+  const wantsFast =
+    saved === "fast" ||
+    saved === "priority" ||
+    (saved === undefined && getProviderOptionBooleanSelectionValue(selections, "fastMode"));
+  if (!wantsFast || tier?.type !== "select" || tier.options.some(({ id }) => id === saved)) {
+    return selections;
+  }
+  const fast =
+    tier.options.find(({ id }) => id === "fast" || id === "priority") ??
+    tier.options.find(({ label }) => label === "Fast");
+  if (!fast) return selections;
+  return [
+    ...selections.filter(({ id }) => id !== "serviceTier"),
+    { id: "serviceTier", value: fast.id },
+  ];
+}
+
 export function normalizeSelectionOptions(
   selection: ModelSelection,
   driver: string | undefined,
   capabilities: ModelCapabilities | null | undefined,
 ): ModelSelection {
   if (!capabilities || !selection.options?.length || driver === "antigravity") return selection;
-  let selections = selection.options;
-  if (driver === "codex") {
-    const saved = getModelSelectionStringOptionValue(selection, "serviceTier");
-    const tier = capabilities.optionDescriptors?.find(({ id }) => id === "serviceTier");
-    const wantsFast =
-      saved === "fast" ||
-      saved === "priority" ||
-      (saved === undefined && getModelSelectionBooleanOptionValue(selection, "fastMode"));
-    if (wantsFast && tier?.type === "select" && !tier.options.some(({ id }) => id === saved)) {
-      const fast =
-        tier.options.find(({ id }) => id === "fast" || id === "priority") ??
-        tier.options.find(({ label }) => label === "Fast");
-      if (fast) {
-        selections = [
-          ...selections.filter(({ id }) => id !== "serviceTier"),
-          { id: "serviceTier", value: fast.id },
-        ];
-      }
-    }
-  }
+  const selections =
+    driver === "codex"
+      ? normalizeCodexServiceTier(selection.options, capabilities)
+      : selection.options;
   const options = buildExplicitProviderOptionSelectionsFromDescriptors(
     getProviderOptionDescriptors({ caps: capabilities, selections }),
     selections,

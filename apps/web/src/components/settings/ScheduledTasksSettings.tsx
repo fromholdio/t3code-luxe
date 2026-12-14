@@ -1725,8 +1725,7 @@ function ScheduledTaskEditorForm({
   const activeModel = activeSelection?.model ?? "";
   const activeEntry = instanceEntries.find((entry) => entry.instanceId === activeInstanceId);
   const traitsModel = scheduledTaskTraitsModel(activeEntry, activeSelection);
-  const modelCaps = (instanceId: ProviderInstanceId, model: string) => {
-    const entry = instanceEntries.find((candidate) => candidate.instanceId === instanceId);
+  const modelCaps = (entry: typeof activeEntry, model: string) => {
     return entry
       ? getProviderModelCapabilities(
           entry.models,
@@ -2161,10 +2160,15 @@ function ScheduledTaskEditorForm({
                 onInstanceModelChange={(instanceId, model) => {
                   if (instanceId === activeSelection?.instanceId && model === activeSelection.model)
                     return;
+                  const nextEntry = instanceEntries.find(
+                    (entry) => entry.instanceId === instanceId,
+                  );
                   const { options, resets } = reconcileModelOptions({
+                    isCodexChange:
+                      activeEntry?.driverKind === "codex" && nextEntry?.driverKind === "codex",
                     options: activeSelection?.options,
-                    previousCaps: modelCaps(activeInstanceId, traitsModel),
-                    nextCaps: modelCaps(instanceId, model),
+                    previousCaps: modelCaps(activeEntry, traitsModel),
+                    nextCaps: modelCaps(nextEntry, model),
                   });
                   setDraft((current) => ({
                     ...current,

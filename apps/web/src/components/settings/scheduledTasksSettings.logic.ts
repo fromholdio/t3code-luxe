@@ -36,6 +36,7 @@ import {
   createModelSelection,
   getProviderOptionDescriptors,
   findAcpOptionCatalogModel,
+  normalizeCodexServiceTier,
   resolveSelectableModel,
 } from "@t3tools/shared/model";
 import {
@@ -501,18 +502,23 @@ export interface ModelOptionReset {
 }
 
 export function reconcileModelOptions(input: {
+  readonly isCodexChange: boolean;
   readonly options: ReadonlyArray<ProviderOptionSelection> | undefined;
   readonly previousCaps: ModelCapabilities | null;
   readonly nextCaps: ModelCapabilities | null;
 }) {
+  const selections =
+    input.isCodexChange && input.nextCaps && input.options?.some(({ id }) => id === "serviceTier")
+      ? normalizeCodexServiceTier(input.options, input.nextCaps)
+      : input.options;
   const next = input.nextCaps
-    ? getProviderOptionDescriptors({ caps: input.nextCaps, selections: input.options })
+    ? getProviderOptionDescriptors({ caps: input.nextCaps, selections })
     : [];
   const previous = input.previousCaps
     ? getProviderOptionDescriptors({ caps: input.previousCaps })
     : [];
-  const options = buildExplicitProviderOptionSelectionsFromDescriptors(next, input.options);
-  const resets = (input.options ?? []).flatMap((selection): ModelOptionReset[] => {
+  const options = buildExplicitProviderOptionSelectionsFromDescriptors(next, selections);
+  const resets = (selections ?? []).flatMap((selection): ModelOptionReset[] => {
     if (options?.find((option) => option.id === selection.id)?.value === selection.value) return [];
     const nextDescriptor = next.find((descriptor) => descriptor.id === selection.id);
     const label =

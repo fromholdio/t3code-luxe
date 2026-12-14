@@ -252,34 +252,66 @@ describe("scheduled task model options", () => {
     type: "select" as const,
     options: values.map((id) => ({ id, label: id.toUpperCase(), isDefault: id === "medium" })),
   });
-  const serviceTier = {
+  const standard = { id: "default", label: "Standard", isDefault: true };
+  const serviceTier = (fastId?: string) => ({
     id: "serviceTier",
     label: "Service tier",
     type: "select" as const,
-    options: [
-      { id: "default", label: "Default", isDefault: true },
-      { id: "priority", label: "Priority" },
-    ],
-  };
-  const richCaps: ModelCapabilities = {
-    optionDescriptors: [effort(["low", "medium", "high", "xhigh"]), serviceTier],
-  };
-  const options = [
-    { id: "reasoningEffort", value: "xhigh" },
-    { id: "serviceTier", value: "priority" },
-  ];
+    options: fastId ? [standard, { id: fastId, label: "Fast" }] : [standard],
+  });
+  const tierCaps = (fastId?: string): ModelCapabilities => ({
+    optionDescriptors: [effort(["low", "medium", "high", "xhigh"]), serviceTier(fastId)],
+  });
+  const richCaps = tierCaps("priority");
+  const reasoning = { id: "reasoningEffort", value: "xhigh" };
+  const options = [reasoning, { id: "serviceTier", value: "priority" }];
   const storedTask: ScheduledTask = {
     ...legacyTask,
     modelSelection: { instanceId: codex, model: "gpt-5.4", options },
   };
 
+  it.each([
+    ["fast", "priority"],
+    ["priority", "fast"],
+  ])("keeps Codex Fast when the tier ID changes from %s to %s", (from, to) => {
+    const result = reconcileModelOptions({
+      isCodexChange: true,
+      options: [reasoning, { id: "serviceTier", value: from }],
+      previousCaps: tierCaps(from),
+      nextCaps: tierCaps(to),
+    });
+    expect(result.options).toEqual([reasoning, { id: "serviceTier", value: to }]);
+    expect(modelOptionResetNotice(result.resets)).toBeNull();
+  });
+
+  it("reports a reset when Codex still offers service tiers but no Fast choice", () => {
+    const result = reconcileModelOptions({
+      isCodexChange: true,
+      options,
+      previousCaps: richCaps,
+      nextCaps: tierCaps(),
+    });
+    expect(result.options).toEqual([reasoning, { id: "serviceTier", value: "default" }]);
+    expect(modelOptionResetNotice(result.resets)).toBe(
+      "Service tier was reset to the model default.",
+    );
+  });
+
   it("keeps supported values and reports exactly what was reset or dropped", () => {
-    expect(reconcileModelOptions({ options, previousCaps: richCaps, nextCaps: richCaps })).toEqual({
+    expect(
+      reconcileModelOptions({
+        isCodexChange: true,
+        options,
+        previousCaps: richCaps,
+        nextCaps: richCaps,
+      }),
+    ).toEqual({
       options,
       resets: [],
     });
 
     const narrowed = reconcileModelOptions({
+      isCodexChange: true,
       options,
       previousCaps: richCaps,
       nextCaps: { optionDescriptors: [effort(["low", "medium", "high"])] },
@@ -294,21 +326,32 @@ describe("scheduled task model options", () => {
     );
 
     const tierOnly = reconcileModelOptions({
+      isCodexChange: true,
       options: [options[1]!],
       previousCaps: richCaps,
-      nextCaps: { optionDescriptors: [effort(["low", "medium"]), serviceTier] },
+      nextCaps: { optionDescriptors: [effort(["low", "medium"]), serviceTier("priority")] },
     });
     expect(tierOnly).toEqual({ options: [options[1]], resets: [] });
     expect(modelOptionResetNotice(tierOnly.resets)).toBeNull();
 
     const acrossProviders = reconcileModelOptions({
-      options: [{ id: "effort", value: "high" }],
-      previousCaps: { optionDescriptors: [{ ...effort(["low", "high"]), id: "effort" }] },
+      isCodexChange: false,
+      options: [
+        { id: "effort", value: "high" },
+        { id: "serviceTier", value: "fast" },
+      ],
+      previousCaps: {
+        optionDescriptors: [{ ...effort(["low", "high"]), id: "effort" }, serviceTier("fast")],
+      },
       nextCaps: richCaps,
     });
-    expect(acrossProviders.resets).toEqual([{ id: "effort", label: "Reasoning", kind: "reset" }]);
+    expect(acrossProviders.options).toEqual([{ id: "serviceTier", value: "default" }]);
+    expect(acrossProviders.resets).toEqual([
+      { id: "effort", label: "Reasoning", kind: "reset" },
+      { id: "serviceTier", label: "Service tier", kind: "reset" },
+    ]);
     expect(modelOptionResetNotice(acrossProviders.resets)).toBe(
-      "Reasoning was reset to the model default.",
+      "Reasoning was reset to the model default; Service tier was reset to the model default.",
     );
   });
 
