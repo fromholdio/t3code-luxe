@@ -35,7 +35,7 @@ import * as SecretRequests from "../secrets/SecretRequests.ts";
 import * as ManagedProjectFolders from "../project/ManagedProjectFolders.ts";
 import * as Scheduler from "../scheduling/Scheduler.ts";
 import * as SqlitePersistence from "../persistence/Sqlite.ts";
-import * as ClaudeAdapterV2 from "./Adapters/ClaudeAdapterV2.ts";
+import * as ClaudeAdapter from "./Adapters/ClaudeAdapter.ts";
 import * as EffectWorker from "./EffectWorker.ts";
 import * as EventSink from "./EventSink.ts";
 import * as IdAllocator from "@t3tools/provider-core/server/IdAllocator";
@@ -140,7 +140,7 @@ it.effect.each(deliveries)(
       const nativeQueue: SDKUserMessage[] = [];
       // oxlint-disable-next-line effecttsgo/abort-controller-in-effect -- The fake SDK interrupts its batch independently of the test fiber.
       const batchAbort = new AbortController();
-      const adapter = yield* ClaudeAdapterV2.makeClaudeAdapterV2({
+      const adapter = yield* ClaudeAdapter.makeClaudeAdapter({
         instanceId: modelSelection.instanceId,
         settings,
         environment: {},
@@ -274,7 +274,7 @@ it.effect.each(deliveries)(
                   parentNodeId: parent.rootNodeId,
                   origin: "app_owned",
                   createdBy: "agent",
-                  driver: ClaudeAdapterV2.CLAUDE_PROVIDER,
+                  driver: ClaudeAdapter.CLAUDE_PROVIDER,
                   providerInstanceId: modelSelection.instanceId,
                   providerThreadId: null,
                   childThreadId: null,
@@ -513,13 +513,11 @@ it.effect("offers a continuation for a later wake after a queued continuation is
     const idAllocator = yield* IdAllocator.IdAllocatorV2;
     const continuations: ProviderContinuationRequests.ProviderContinuationRequest[] = [];
     const services =
-      yield* Effect.context<
-        Effect.Services<ReturnType<typeof ClaudeAdapterV2.makeClaudeAdapterV2>>
-      >();
+      yield* Effect.context<Effect.Services<ReturnType<typeof ClaudeAdapter.makeClaudeAdapter>>>();
     const registry = ProviderAdapterRegistry.layerFromAdaptersEffect(
       Effect.gen(function* () {
         const requests = yield* ProviderContinuationRequests.ProviderContinuationRequests;
-        const adapter = yield* ClaudeAdapterV2.makeClaudeAdapterV2({
+        const adapter = yield* ClaudeAdapter.makeClaudeAdapter({
           instanceId: modelSelection.instanceId,
           settings,
           environment: {},
@@ -742,7 +740,7 @@ it.effect.each(["Claude cancels it twice", "the Claude process exits"] as const)
       const cwd = yield* checkpointWorkspace("claude-unread-steer");
       const sdkMessages = yield* Queue.unbounded<SDKMessage>();
       const offers: SDKUserMessage[] = [];
-      const adapter = yield* ClaudeAdapterV2.makeClaudeAdapterV2({
+      const adapter = yield* ClaudeAdapter.makeClaudeAdapter({
         instanceId: modelSelection.instanceId,
         settings,
         environment: {},
@@ -1067,7 +1065,7 @@ const exitWhileIdle = (options: {
       const taskId = "b8sleep180";
       const registry = Layer.unwrap(
         Effect.gen(function* () {
-          const adapter = yield* ClaudeAdapterV2.makeClaudeAdapterV2({
+          const adapter = yield* ClaudeAdapter.makeClaudeAdapter({
             instanceId: modelSelection.instanceId,
             settings,
             environment: {},
@@ -1356,8 +1354,8 @@ it.effect("opens Claude with the effort a thread-bound scheduled run takes from 
   Effect.scoped(
     Effect.gen(function* () {
       const cwd = yield* checkpointWorkspace("claude-scheduled-effort");
-      const opened: ClaudeAdapterV2.ClaudeAgentSdkQueryOpenInput[] = [];
-      const adapter = yield* ClaudeAdapterV2.makeClaudeAdapterV2({
+      const opened: ClaudeAdapter.ClaudeAgentSdkQueryOpenInput[] = [];
+      const adapter = yield* ClaudeAdapter.makeClaudeAdapter({
         instanceId: modelSelection.instanceId,
         settings,
         environment: {},
