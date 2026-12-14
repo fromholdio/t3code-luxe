@@ -11,6 +11,7 @@
 > - **Delegate check-ins:** when you ask for periodic check-ins, a scheduled task can supervise running delegates instead of being blocked from polling them.
 > - **Open HTML in the system browser:** right-clicking an HTML file chip in chat can open it in your default browser.
 > - **Local Grok icon** for ACP agents that run `grok` in the web and desktop apps, including sidebar threads and provider settings.
+> - **Grouped sidebar threads** respect your provider icon placement and spacers. With **Fit each thread**, the icon joins the title when it would otherwise occupy a line by itself.
 
 <p align="center">
   <a href="https://t3.codes">
