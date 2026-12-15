@@ -17,19 +17,12 @@ import * as Path from "effect/Path";
 import * as Schema from "effect/Schema";
 import * as Stream from "effect/Stream";
 import * as ScheduledTaskService from "../scheduledTasks/ScheduledTaskService.ts";
-import * as ManagedPolicy from "../policy/ManagedPolicy.ts";
-import * as SecretRequests from "../secrets/SecretRequests.ts";
-import * as ManagedProjectFolders from "../project/ManagedProjectFolders.ts";
-import * as Scheduler from "../scheduling/Scheduler.ts";
-import * as SqlitePersistence from "../persistence/Sqlite.ts";
 import * as ClaudeAdapter from "./Adapters/ClaudeAdapter.ts";
 import * as EffectWorker from "./EffectWorker.ts";
 import * as IdAllocator from "@t3tools/provider-core/server/IdAllocator";
 import * as McpProviderSessions from "@t3tools/provider-core/server/McpProviderSessions";
 import * as Orchestrator from "./Orchestrator.ts";
-import * as ProviderAdapterRegistry from "./ProviderAdapterRegistry.ts";
-import * as ThreadLaunchService from "./ThreadLaunchService.ts";
-import * as ProviderReplayHarness from "../../testkit/ProviderReplayHarness.ts";
+import { makeScheduledTaskServiceLayer } from "../../testkit/ScheduledTaskHarness.ts";
 import { checkpointWorkspace } from "@t3tools/provider-testing/replayWorkspace";
 
 const sessionId = "automatic-delivery-session";
@@ -39,44 +32,6 @@ const modelSelection = {
   instanceId: ProviderInstanceId.make("claudeAgent"),
   model: "claude-sonnet-4-6",
 };
-
-const unexpectedLaunch = () => Effect.die("A thread-bound task must not launch a new thread");
-const unexpectedSecret = () => Effect.die("This scheduled task uses no secrets");
-const layerScheduledTasks = ScheduledTaskService.layer.pipe(
-  Layer.provide(
-    Layer.succeed(ThreadLaunchService.ThreadLaunchService, {
-      launch: unexpectedLaunch,
-      checkWorktreeBase: unexpectedLaunch,
-      isNonGitProject: unexpectedLaunch,
-      childWorktreeRepositories: unexpectedLaunch,
-      resolveClientWorkspaceStrategy: unexpectedLaunch,
-      retryPreparation: unexpectedLaunch,
-      prepareRun: unexpectedLaunch,
-    }),
-  ),
-  Layer.provide(ManagedPolicy.layerTest()),
-  Layer.provide(
-    Layer.succeed(ManagedProjectFolders.ManagedProjectFolders, {
-      scratchRoot: Effect.die("Unexpected scratch root lookup"),
-      settledScratchRoot: Effect.die("Unexpected scratch root lookup"),
-      ensureScratchProject: Effect.die("Unexpected scratch project"),
-      isScratchProject: () => Effect.succeed(false),
-      folderForThread: () => Effect.die("Unexpected thread folder lookup"),
-      namedProjectsRoot: "/projects",
-      createNamedProject: () => Effect.die("Unexpected project creation"),
-    }),
-  ),
-  Layer.provide(
-    Layer.succeed(SecretRequests.SecretRequests, {
-      answer: unexpectedSecret,
-      savedRef: unexpectedSecret,
-      consume: unexpectedSecret,
-      saveToFile: unexpectedSecret,
-      savePasted: unexpectedSecret,
-    }),
-  ),
-  Layer.provide(Layer.mergeAll(NodeCrypto.layer, Scheduler.layer, SqlitePersistence.layerMemory)),
-);
 
 it.effect("opens Claude with the effort a thread-bound scheduled run takes from its thread", () =>
   Effect.scoped(
@@ -145,25 +100,23 @@ it.effect("opens Claude with the effort a thread-bound scheduled run takes from 
           createdBy: "user",
           creationSource: "web",
         });
-        yield* Effect.gen(function* () {
-          const service = yield* ScheduledTaskService.ScheduledTaskService;
-          const { task } = yield* service.upsert(
-            yield* decodeScheduledTask({
-              title: "Status check",
-              prompt: "Check the build.",
-              enabled: false,
-              schedule: { type: "interval", everyMs: 60_000 },
-              projectId,
-              threadId,
-              workspaceStrategy: { type: "root" },
-              modelSelection: storedSelection,
-              runtimeMode: "full-access",
-              interactionMode: "default",
-            }),
-          );
-          const ran = yield* service.runNow({ id: task.id });
-          assert.equal(ran.task.lastRunStatus, "succeeded");
-        }).pipe(Effect.provide(layerScheduledTasks));
+        const service = yield* ScheduledTaskService.ScheduledTaskService;
+        const { task } = yield* service.upsert(
+          yield* decodeScheduledTask({
+            title: "Status check",
+            prompt: "Check the build.",
+            enabled: false,
+            schedule: { type: "interval", everyMs: 60_000 },
+            projectId,
+            threadId,
+            workspaceStrategy: { type: "root" },
+            modelSelection: storedSelection,
+            runtimeMode: "full-access",
+            interactionMode: "default",
+          }),
+        );
+        const ran = yield* service.runNow({ id: task.id });
+        assert.equal(ran.task.lastRunStatus, "succeeded");
         yield* worker.drain();
         const projection = yield* orchestrator.getThreadProjection(threadId);
         assert.deepStrictEqual(projection.runs[0]?.modelSelection, threadSelection);
@@ -171,11 +124,17 @@ it.effect("opens Claude with the effort a thread-bound scheduled run takes from 
         assert.equal(opened[0]?.options.effort, "low");
       }).pipe(
         Effect.provide(
-          ProviderReplayHarness.layerWithRegistry(
-            { name: "claude-scheduled-effort" },
-            ProviderAdapterRegistry.layerSingle(adapter),
-            { runEffectWorker: false },
-          ),
+          makeScheduledTaskServiceLayer({
+            adapters: [adapter],
+            decorateLaunch: (real) => ({
+              ...real,
+              launch: () => Effect.die("A thread-bound task must not launch a new thread"),
+            }),
+            decorateSecretRequests: (real) => ({
+              ...real,
+              consume: () => Effect.die("This scheduled task uses no secrets"),
+            }),
+          }),
         ),
       );
     }).pipe(
