@@ -1795,7 +1795,36 @@ export const SidebarThreadRow = memo(function SidebarThreadRow(props: SidebarThr
   });
   const middleFolds = resolvedLines.middle === null;
   const bottomFolds = resolvedLines.bottom === null;
-  const tokensFor = (line: "top" | "middle" | "bottom") => resolvedLines[line] ?? [];
+  const tokensFor = (line: "top" | "middle" | "bottom") => {
+    const tokens = resolvedLines[line] ?? [];
+    if (variant !== "outline" || tokens.some((token) => token.id === "spacer")) return tokens;
+
+    // Folding can lose a spacer, and a grouped title no longer stretches to push items right.
+    const endLead =
+      tokens.find((token) => token.id === "agents") ??
+      tokens.find((token) => token.id === "pullRequest" && nodeFor(token) !== null);
+    if (!endLead) return tokens;
+    const original = (["top", "middle", "bottom"] as const)
+      .map((name) => props.layout[name])
+      .find((items) => items.includes(endLead));
+    if (!original) return tokens;
+    const before = original.slice(0, original.indexOf(endLead));
+    const sitsRight =
+      before.some((item) => item.id === "spacer") ||
+      (before.some((item) => item.id === "title") &&
+        !original.some((item) => item.id === "spacer"));
+    if (!sitsRight) return tokens;
+    const spacer = {
+      id: "spacer",
+      form: null,
+      key: "outline-end-spacer",
+    } satisfies SidebarRowToken;
+    if (endLead.id === "pullRequest") {
+      return [...tokens.filter((token) => token !== endLead), spacer, endLead];
+    }
+    const index = tokens.indexOf(endLead);
+    return [...tokens.slice(0, index), spacer, ...tokens.slice(index)];
+  };
   // A time that ends the top line sits in the status slot, where hover swaps it for row controls.
   // Read from the layout: agents folded in from another line join after it.
   const slotTime = props.layout.top.at(-1)?.id === "time" ? props.layout.top.at(-1) : undefined;
