@@ -447,7 +447,6 @@ const startup = Effect.gen(function* () {
     });
   }
   yield* appIdentity.configure;
-  // Sets canInstallUpdates, which the backend bootstrap payload reads.
   yield* updates.configure;
   yield* DesktopRemoteUpdates.listen;
   yield* DesktopStartupRecovery.listen;

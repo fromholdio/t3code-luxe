@@ -1,6 +1,6 @@
 import * as NodeCrypto from "@effect/platform-node/NodeCrypto";
 import * as NodeServices from "@effect/platform-node/NodeServices";
-import { expect, it } from "@effect/vitest";
+import { expect, it, vi } from "@effect/vitest";
 import type { DesktopUpdateState, DesktopUpdateStatusReport } from "@t3tools/contracts";
 import * as Deferred from "effect/Deferred";
 import * as Effect from "effect/Effect";
@@ -60,6 +60,7 @@ function report(
 
 interface HarnessOptions {
   readonly mode?: "web" | "desktop";
+  readonly desktopAppUpdate?: boolean;
   readonly controlFd?: number | undefined;
   readonly reports?: (requestId: string) => readonly DesktopUpdateStatusReport[];
   readonly keepOpen?: boolean;
@@ -77,6 +78,7 @@ const makeHarness = Effect.fn("test.make_desktop_app_update_harness")(function* 
   const config: ServerConfig.ServerConfig["Service"] = {
     ...baseConfig,
     mode: options.mode ?? "desktop",
+    desktopAppUpdate: options.desktopAppUpdate ?? true,
     ...("controlFd" in options
       ? { desktopTelemetryControlFd: options.controlFd }
       : { desktopTelemetryControlFd: 5 }),
@@ -91,12 +93,15 @@ const makeHarness = Effect.fn("test.make_desktop_app_update_harness")(function* 
     ),
   );
 
+  const sendRequest = vi.fn((requestId: string) =>
+    Deferred.succeed(requestIdDeferred, requestId).pipe(Effect.asVoid),
+  );
   const service = yield* DesktopAppUpdate.make().pipe(
     Effect.provide(
       Layer.mergeAll(
         DesktopTelemetryReceiver.layerTest({
-          requestDesktopUpdate: (requestId) =>
-            Deferred.succeed(requestIdDeferred, requestId).pipe(Effect.asVoid),
+          requestDesktopUpdate: sendRequest,
+          commitDesktopUpdate: sendRequest,
           desktopUpdates: Effect.succeed({
             latest: Option.none<DesktopUpdateStatusReport>(),
             changes,
@@ -106,10 +111,20 @@ const makeHarness = Effect.fn("test.make_desktop_app_update_harness")(function* 
       ),
     ),
   );
-  return { service };
+  return { service, sendRequest };
 });
 
 it.layer(Layer.mergeAll(NodeServices.layer, NodeCrypto.layer))("desktop app update", (it) => {
+  it.effect("refuses to start or commit a disabled desktop update despite a control channel", () =>
+    Effect.gen(function* () {
+      const { service, sendRequest } = yield* makeHarness({ desktopAppUpdate: false });
+      expect(service.available).toBe(false);
+      yield* service.run(() => Effect.void).pipe(Effect.flip);
+      yield* service.commit("prepared").pipe(Effect.flip);
+      expect(sendRequest).not.toHaveBeenCalled();
+    }),
+  );
+
   it.effect("collapses state reports into progress stages and succeeds on installing", () =>
     Effect.gen(function* () {
       const { service } = yield* makeHarness({

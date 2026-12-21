@@ -7,6 +7,7 @@
 >
 > Luxe follows upstream nightlies and adds a small set of changes:
 >
+> - **Local desktop updates** prevent remote clients from updating Luxe or switching its release channel.
 > - **Scheduled task effort options:** scheduled tasks can set reasoning effort and service tier.
 > - **Delegate check-ins:** when you ask for periodic check-ins, a scheduled task can supervise running delegates instead of being blocked from polling them.
 > - **Open HTML in the system browser:** right-clicking an HTML file chip in chat can open it in your default browser.
