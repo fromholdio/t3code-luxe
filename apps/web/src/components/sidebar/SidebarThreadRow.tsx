@@ -1994,7 +1994,9 @@ export const SidebarThreadRow = memo(function SidebarThreadRow(props: SidebarThr
                 ) : null}
               </span>
             )}
-            {outline && !titleTokens.some(({ id }) => id === "projectIcon") ? projectFavicon : null}
+            {outline && shows("projectIcon") && !titleTokens.some(({ id }) => id === "projectIcon")
+              ? projectFavicon
+              : null}
             {draftIndicator}
             {outline ? null : title}
             {multiline ? titleLineItems : null}
