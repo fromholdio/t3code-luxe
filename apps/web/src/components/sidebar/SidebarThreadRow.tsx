@@ -2009,14 +2009,19 @@ export const SidebarThreadRow = memo(function SidebarThreadRow(props: SidebarThr
                 <T>Regenerating title</T>
               </span>
             ) : null}
+            {outline &&
+            afterStatus.length === 0 &&
+            !sortable?.isDragging &&
+            props.sweepAction === null ? (
+              <span className="-mr-2.5 ml-auto" />
+            ) : null}
             {sortable?.isDragging ? (
               dragDestination
             ) : (
               <span
                 className={cn(
                   "relative flex h-6 shrink-0 items-center justify-end",
-                  afterStatus.length === 0 && "ml-auto",
-                  !outline && "min-w-8",
+                  outline ? "-ml-2.5 *:not-empty:ml-2.5" : "ml-auto min-w-8",
                   props.sweepAction !== null && "hidden",
                   jumpHintLabel && JUMP_HINT_SLOT_CLASS_NAME,
                 )}
