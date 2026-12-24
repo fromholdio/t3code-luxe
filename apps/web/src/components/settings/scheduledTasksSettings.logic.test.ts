@@ -1,13 +1,12 @@
 import {
   EnvironmentId,
   ProjectId,
-  ProviderInstanceId,
-  ProviderDriverKind,
   ScheduledTaskId,
   ThreadId,
-  type ModelCapabilities,
-  type ScheduledTask,
-} from "@t3tools/contracts";
+} from "@t3tools/contracts/baseSchemas";
+import type { ModelCapabilities } from "@t3tools/contracts/model";
+import { ProviderDriverKind, ProviderInstanceId } from "@t3tools/contracts/providerInstance";
+import type { ScheduledTask } from "@t3tools/contracts/scheduledTask";
 import { afterEach, describe, expect, it, vi } from "vite-plus/test";
 
 import type {
