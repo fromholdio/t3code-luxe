@@ -18,6 +18,7 @@ import {
   changeDraftProject,
   matchesScheduledTaskScope,
   modelOptionResetNotice,
+  rebaseTaskDraft,
   reconcileModelOptions,
   scheduledTaskDraftIsBound,
   scheduledTaskSaveSelection,
@@ -153,6 +154,18 @@ describe("fixed-time scheduled tasks", () => {
     // A native time input reports "" when it is cleared or only partly filled.
     expect(scheduleFromDraft({ ...draft, timeOfDay: "" })).toBeNull();
   });
+});
+
+it("merges days changed elsewhere into an open form unless its days were edited", () => {
+  const at = (weekdays: number[]): ScheduledTask => ({
+    ...legacyTask,
+    schedule: { type: "fixed_time", timeOfDay: "09:00", weekdays },
+  });
+  const opened = taskToDraft(at([1, 2]));
+  const days = (draft: typeof opened) =>
+    rebaseTaskDraft({ base: opened, draft }, at([5])).draft.weekdays;
+  expect(days({ ...opened, title: "Renamed" })).toEqual(new Set([5]));
+  expect(days({ ...opened, weekdays: new Set([1, 3]) })).toEqual(new Set([1, 3]));
 });
 
 describe("one-time scheduled tasks", () => {
@@ -420,6 +433,15 @@ describe("scheduled task model options", () => {
       }),
     ).toBe(storedTask.modelSelection);
     expect(scheduledTaskSaveSelection(draft, null)).toBe(storedTask.modelSelection);
+  });
+
+  it("keeps a bound task's latest stored model when saving a local title edit", () => {
+    const task = { ...storedTask, threadId: ThreadId.make("thread") };
+    const base = taskToDraft(task);
+    const updated = { ...task, modelSelection: { instanceId: codex, model: "gpt-5.5", options } };
+    const { draft } = rebaseTaskDraft({ base, draft: { ...base, title: "Renamed" } }, updated);
+    expect(draft.title).toBe("Renamed");
+    expect(scheduledTaskSaveSelection(draft, draft.modelSelection)).toEqual(updated.modelSelection);
   });
 
   it("saves the picked selection when a thread-bound task switches to a new thread each run", () => {
