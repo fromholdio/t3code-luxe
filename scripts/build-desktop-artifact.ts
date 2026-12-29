@@ -3204,8 +3204,21 @@ export const createBuildConfig = Effect.fn("createBuildConfig")(function* (
       // electron-builder embeds app-update.yml only when packing a zip or dmg; a dir build discards that zip.
       target: target === "dmg" ? [target, "zip"] : target === "dir" ? ["zip"] : [target],
       icon: "icon.icns",
+      // Without an asset catalog, macOS 26 and newer draw some sizes of our .icns on a grey tile.
+      extraResources: [
+        {
+          from: path.join(
+            repoRoot,
+            "assets",
+            updateChannel === "nightly" ? "nightly" : "prod",
+            "Assets.car",
+          ),
+          to: "Assets.car",
+        },
+      ],
       category: "public.app-category.developer-tools",
       extendInfo: {
+        CFBundleIconName: "app-icon",
         // macOS 26 offers Messages/Mail codes in every text field unless opted out.
         NSAutoFillRequiresTextContentTypeForOneTimeCodeOnMac: true,
         NSLocalNetworkUsageDescription:
