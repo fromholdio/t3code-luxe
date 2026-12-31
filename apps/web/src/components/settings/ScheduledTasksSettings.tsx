@@ -99,7 +99,7 @@ import {
 import { useClientSettings, useEnvironmentSettings } from "../../hooks/useSettings";
 import { getCustomModelOptionsByInstance, selectsPlanAgent } from "../../modelSelection";
 import { getProviderModelCapabilities } from "../../providerModels";
-import { createModelSelection } from "@t3tools/shared/model";
+import { createModelSelection, pickModelSelection } from "@t3tools/shared/model";
 import { providerInstanceEntriesFor } from "../../providerInstances";
 import { usePrimaryCloudLinkState } from "../../cloud/cloudLinkState";
 import { requestConfirmDialog } from "../../confirmDialog";
@@ -2276,6 +2276,10 @@ function ScheduledTaskEditorForm({
                   const { options, resets } = reconcileModelOptions({
                     isCodexChange:
                       activeEntry?.driverKind === "codex" && nextEntry?.driverKind === "codex",
+                    acpPick:
+                      nextEntry?.driverKind === "acpRegistry"
+                        ? pickModelSelection(activeSelection, instanceId, model, instanceEntries)
+                        : undefined,
                     options: activeSelection?.options,
                     previousCaps: modelCaps(activeEntry, traitsModel),
                     nextCaps: modelCaps(nextEntry, model),

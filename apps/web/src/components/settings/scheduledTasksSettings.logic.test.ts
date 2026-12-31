@@ -7,6 +7,7 @@ import {
 import type { ModelCapabilities } from "@t3tools/contracts/model";
 import { ProviderDriverKind, ProviderInstanceId } from "@t3tools/contracts/providerInstance";
 import type { ScheduledTask } from "@t3tools/contracts/scheduledTask";
+import { pickModelSelection } from "@t3tools/shared/model";
 import { afterEach, describe, expect, it, vi } from "vite-plus/test";
 
 import type {
@@ -500,6 +501,22 @@ describe("scheduled task ACP catalogue selection", () => {
       { id: "effort", value: "high" },
     ],
   };
+
+  it("keeps compatible effort but carries the ACP provider only within its instance", () => {
+    const pick = (instanceId: ProviderInstanceId) =>
+      reconcileModelOptions({
+        isCodexChange: false,
+        options: selection.options,
+        previousCaps: entry.models[0].capabilities,
+        nextCaps: entry.models[0].capabilities,
+        acpPick: pickModelSelection(selection, instanceId, "free", [{ ...entry, instanceId }]),
+      });
+    expect(pick(selection.instanceId)).toEqual({ options: selection.options, resets: [] });
+    expect(pick(ProviderInstanceId.make("other"))).toEqual({
+      options: [{ id: "effort", value: "high" }],
+      resets: [{ id: "provider", label: "Provider", kind: "reset" }],
+    });
+  });
 
   it("uses the switched catalogue's controls and saves the original model", () => {
     expect(scheduledTaskTraitsModel(entry, selection)).toBe("free");
