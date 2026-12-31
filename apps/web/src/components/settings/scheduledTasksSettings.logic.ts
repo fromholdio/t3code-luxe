@@ -508,6 +508,7 @@ export interface ModelOptionReset {
 }
 
 export function reconcileModelOptions(input: {
+  readonly acpPick?: ModelSelection | undefined;
   readonly isCodexChange: boolean;
   readonly options: ReadonlyArray<ProviderOptionSelection> | undefined;
   readonly previousCaps: ModelCapabilities | null;
@@ -517,13 +518,17 @@ export function reconcileModelOptions(input: {
     input.isCodexChange && input.nextCaps && input.options?.some(({ id }) => id === "serviceTier")
       ? normalizeCodexServiceTier(input.options, input.nextCaps)
       : input.options;
+  const retained =
+    input.acpPick && !input.acpPick.options?.some(({ id }) => id === "provider")
+      ? selections?.filter(({ id }) => id !== "provider")
+      : selections;
   const next = input.nextCaps
-    ? getProviderOptionDescriptors({ caps: input.nextCaps, selections })
+    ? getProviderOptionDescriptors({ caps: input.nextCaps, selections: retained })
     : [];
   const previous = input.previousCaps
     ? getProviderOptionDescriptors({ caps: input.previousCaps })
     : [];
-  const options = buildExplicitProviderOptionSelectionsFromDescriptors(next, selections);
+  const options = buildExplicitProviderOptionSelectionsFromDescriptors(next, retained);
   const resets = (selections ?? []).flatMap((selection): ModelOptionReset[] => {
     if (options?.find((option) => option.id === selection.id)?.value === selection.value) return [];
     const nextDescriptor = next.find((descriptor) => descriptor.id === selection.id);
